@@ -1,0 +1,8 @@
+name = "cf-file-list"
+main = "src/index.js"
+compatibility_date = "2026-07-14"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cf-file-list"
+database_id = "955be971-e03e-496b-9153-c8fa2fc11c48"

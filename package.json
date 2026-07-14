@@ -1,0 +1,17 @@
+{
+  "name": "cf-file-list",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 execute cf-file-list --local --file=./schema.sql",
+    "db:migrate": "wrangler d1 execute cf-file-list --remote --file=./schema.sql",
+    "db:seed:local": "wrangler d1 execute cf-file-list --local --file=./seed.sql",
+    "db:seed": "wrangler d1 execute cf-file-list --remote --file=./seed.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
