@@ -1,3 +1,7 @@
+import { verifyCfAccess, accessErrorHtml } from "./access.js";
+import { handleUiApi } from "./ui-api.js";
+import { UI_HTML } from "./ui.js";
+
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 50;
 const SORT_COLUMNS = new Map([
@@ -18,13 +22,42 @@ export default {
 
     const url = new URL(request.url);
 
-    if (request.method === "OPTIONS") {
+    if (request.method === "OPTIONS" && !url.pathname.startsWith("/ui")) {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
     try {
       if (url.pathname === "/") {
         return html(INDEX_HTML);
+      }
+
+      if (url.pathname === "/ui") {
+        const auth = await verifyCfAccess(request, env);
+        if (!auth.ok) {
+          return html(accessErrorHtml(auth), auth.status);
+        }
+        return Response.redirect(new URL("/ui/", url.origin), 302);
+      }
+
+      if (url.pathname === "/ui/" || url.pathname.startsWith("/ui/")) {
+        const isApi = url.pathname === "/ui/api" || url.pathname.startsWith("/ui/api/");
+        const auth = await verifyCfAccess(request, env);
+        if (!auth.ok) {
+          if (isApi) {
+            return privateJson({ error: auth.error, code: auth.code }, auth.status);
+          }
+          return html(accessErrorHtml(auth), auth.status);
+        }
+
+        if (isApi) {
+          return handleUiApi(request, env, auth.user);
+        }
+
+        if (url.pathname === "/ui/" || url.pathname === "/ui/index.html") {
+          return html(UI_HTML);
+        }
+
+        return privateJson({ error: "Not found" }, 404);
       }
 
       if (url.pathname === "/api/health" && request.method === "GET") {
@@ -152,8 +185,19 @@ function json(data, status = 200) {
   });
 }
 
-function html(body) {
+function privateJson(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
+
+function html(body, status = 200) {
   return new Response(body, {
+    status,
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
