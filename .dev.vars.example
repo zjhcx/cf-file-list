@@ -1,0 +1,6 @@
+# 本地开发可选：跳过 CF Access 校验（切勿在生产环境配置）
+DISABLE_CF_ACCESS=true
+
+# 生产 / 联调时填写你的 Cloudflare Zero Trust 信息
+# CF_ACCESS_TEAM_DOMAIN=your-team.cloudflareaccess.com
+# CF_ACCESS_AUD=your-application-audience-tag

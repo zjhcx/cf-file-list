@@ -4,11 +4,11 @@
 
 ## 功能
 
-- 纯 HTML 前端：访问 `/` 查看和搜索文件列表
-- 只读 API：查询文件元数据
+- 公开只读列表：访问 `/` 查看和搜索文件列表（对应只读 `/api/*`）
+- 管理后台：访问 `/ui/` 进行新增、编辑、删除、筛选和排序（对应 `/ui/api/*`）
+- Cloudflare Access 保护：`/ui/` 与 `/ui/api/*` 启用 CF Access JWT 校验（RS256 + JWKS 缓存）
 - D1 存储：`files` 表保存文件元数据
-- 写入限制：Web UI 和 API 不提供新增、更新、删除，只允许通过 D1 数据库编辑
-- CORS：默认允许跨域调用 API
+- CORS：公开 `/api/*` 默认允许跨域；受保护的 `/ui/api/*` 仅限同源访问
 
 ## 初始化
 
@@ -141,3 +141,39 @@ API 返回的文件对象：
   "updatedAt": "2026-07-14T10:01:00.000Z"
 }
 ```
+
+## 管理后台（`/ui/` 与 `/ui/api`）
+
+管理后台位于 `/ui/`（访问 `/ui` 会自动跳转至 `/ui/`），所有写操作均通过 `/ui/api/*` 完成：
+
+- `GET /ui/api/health` — 健康检查及当前 Access 状态
+- `GET /ui/api/me` — 当前已验证用户信息
+- `GET /ui/api/types` — MIME 类型统计列表
+- `GET /ui/api/files?q=&type=&limit=20&offset=0&sort=modifiedAt&order=desc` — 列表与全局统计
+- `GET /ui/api/files/:id` — 获取单个文件
+- `POST /ui/api/files` — 新增文件
+- `PUT /ui/api/files/:id` / `PATCH /ui/api/files/:id` — 更新文件
+- `DELETE /ui/api/files/:id` — 删除文件
+
+### 启用 Cloudflare Access
+
+Worker 内置了对 `/ui`、`/ui/` 和 `/ui/api/*` 的 Cloudflare Access JWT 校验（校验 `Cf-Access-Jwt-Assertion` 请求头或 `CF_Authorization` Cookie，基于 RS256 与 `/cdn-cgi/access/certs` JWKS 缓存，默认 fail-closed）。
+
+1. **在 Cloudflare Zero Trust 控制台创建 Access 应用**：
+   - 创建 Self-hosted Application，Domain 设为你的域名，Path 设为 `ui`（覆盖 `/ui`、`/ui/`、`/ui/api/*`）
+   - 配置允许访问的策略（Policy）
+   - 复制应用的 **Application Audience (AUD) Tag** 和你的 **Team Domain**（如 `your-team.cloudflareaccess.com`）
+
+2. **配置 Worker 环境变量**：
+
+   ```sh
+   npx wrangler secret put CF_ACCESS_TEAM_DOMAIN
+   npx wrangler secret put CF_ACCESS_AUD
+   ```
+
+   （支持用逗号分隔多个 `CF_ACCESS_AUD`。）
+
+3. **本地开发跳过 CF Access**：
+
+   复制 `.dev.vars.example` 为 `.dev.vars`，其中 `DISABLE_CF_ACCESS=true` 仅用于本地 `wrangler dev`，**切勿在生产环境设置**。
+
